@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bibliothèque Interactive</title>
+    <!-- Tailwind CSS pour un design moderne, réactif et léger -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                        serif: ['Georgia', 'Cambria', 'Times New Roman', 'Times', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Styles personnalisés pour les transitions fluides et les couvertures de livres */
+        html {
+            scroll-behavior: smooth;
+        }
+        
+        .book-card {
+            transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease;
+        }
+        .book-card:hover {
+            transform: translateY(-4px);
+        }
+
+        /* Effet de reliure sur les couvertures CSS */
+        .book-cover::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 14px;
+            height: 100%;
+            background: linear-gradient(90deg, rgba(255,255,255,0.22) 0%, rgba(0,0,0,0.18) 50%, rgba(255,255,255,0.08) 100%);
+            z-index: 10;
+            border-top-left-radius: inherit;
+            border-bottom-left-radius: inherit;
+        }
+
+        /* Thèmes du lecteur intégré */
+        .reader-theme-light {
+            background-color: #ffffff;
+            color: #1f2937;
+        }
+        .reader-theme-sepia {
+            background-color: #f4ecd8;
+            color: #433422;
+        }
+        .reader-theme-dark {
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+
+        /* Barre de défilement discrète */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.6);
+        }
+
+        /* Animation d'apparition du contenu du chapitre */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-300">
+
+    <!-- EN-TÊTE PRINCIPAL -->
+    <header class="sticky top-0 z-30 backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
+            <!-- Logo et Titre -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-none">Bibliothèque Interactive</h1>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 hidden sm:block mt-0.5">Histoires à choix multiples & guides numériques open-source</p>
+                </div>
+            </div>
+
+            <!-- Actions d'en-tête -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Bouton Thème Global -->
+                <button id="global-theme-toggle" type="button" aria-label="Changer le thème" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+                    <svg id="theme-icon-sun" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                    </svg>
+                    <svg id="theme-icon-moon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                    </svg>
+                </button>
+
+                <!-- Lien GitHub -->
+                <a href="https://github.com" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 text-sm font-medium transition-colors shadow-sm">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clip-rule="evenodd"></path>
+                    </svg>
+                    <span class="hidden sm:inline">GitHub</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENU PRINCIPAL -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+
+        <!-- Section Recherche & Filtres -->
+        <section class="mb-8 sm:mb-10 space-y-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <!-- Barre de recherche -->
+                <div class="relative flex-1 max-w-md">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </div>
+                    <input 
+                        type="search" 
+                        id="search-input" 
+                        placeholder="Rechercher un titre, un auteur, un thème..." 
+                        class="w-full pl-11 pr-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm text-sm transition-all"
+                    >
+                </div>
+
+                <!-- Compteur de résultats -->
+                <div class="text-sm text-slate-500 dark:text-slate-400 font-medium">
+                    <span id="results-count">0</span> ouvrages disponibles
+                </div>
+            </div>
+
+            <!-- Filtres par catégorie -->
+            <div id="category-filters" class="flex flex-wrap gap-2">
+                <!-- Les boutons de catégorie sont générés en JS -->
+            </div>
+        </section>
+
+        <!-- Grille de Livres -->
+        <section id="books-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+            <!-- Les cartes de livres sont générées dynamiquement en JS -->
+        </section>
+
+        <!-- Message si aucun résultat -->
+        <div id="empty-state" class="hidden text-center py-20">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                </svg>
+            </div>
+            <h3 class="text-lg font-semibold mb-1">Aucun livre trouvé</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Essayez de modifier votre recherche ou de changer de catégorie.</p>
+        </div>
+    </main>
+
+    <!-- PIED DE PAGE -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-8 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500 dark:text-slate-400">
+            <p>© 2026 Bibliothèque Interactive — Prêt pour GitHub Pages.</p>
+            <p>Progression sauvegardée localement dans votre navigateur.</p>
+        </div>
+    </footer>
+
+    <!-- LECTEUR INTERACTIF INTÉGRÉ (MODAL PLEIN ÉCRAN) -->
+    <div id="reader-modal" class="fixed inset-0 z-50 hidden flex flex-col reader-theme-light transition-colors duration-300" role="dialog" aria-modal="true" aria-labelledby="reader-book-title">
+        
+        <!-- Barre supérieure du lecteur -->
+        <div class="flex items-center justify-between px-4 sm:px-6 h-16 border-b border-black/10 dark:border-white/10 shrink-0">
+            <!-- Bouton Fermer & Titre -->
+            <div class="flex items-center gap-3 min-w-0">
+                <button id="close-reader-btn" type="button" class="p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition-colors" aria-label="Fermer le lecteur">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+                <div class="truncate">
+                    <h2 id="reader-book-title" class="font-bold text-sm sm:text-base truncate">Titre du livre</h2>
+                    <p id="reader-chapter-indicator" class="text-xs opacity-70 truncate">Chapitre 1</p>
+                </div>
+            </div>
+
+            <!-- Contrôles du lecteur (Sommaire, Taille, Thème) -->
+            <div class="flex items-center gap-1 sm:gap-2">
+                <!-- Bouton Table des matières -->
+                <button id="toggle-toc-btn" type="button" class="p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition-colors flex items-center gap-1.5 text-sm font-medium" title="Table des matières">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path>
+                    </svg>
+                    <span class="hidden md:inline">Sommaire</span>
+                </button>
+
+                <div class="h-5 w-px bg-current opacity-15 mx-1"></div>
+
+                <!-- Taille du texte -->
+                <button id="font-decrease-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 font-serif text-sm font-bold transition-colors" title="Réduire la taille du texte">A-</button>
+                <button id="font-increase-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 font-serif text-base font-bold transition-colors" title="Agrandir la taille du texte">A+</button>
+
+                <div class="h-5 w-px bg-current opacity-15 mx-1"></div>
+
+                <!-- Thèmes de lecture -->
+                <button data-reader-theme="light" type="button" class="w-6 h-6 rounded-full bg-white border-2 border-slate-300 shadow-sm hover:scale-110 transition-transform" title="Mode Clair" aria-label="Mode Clair"></button>
+                <button data-reader-theme="sepia" type="button" class="w-6 h-6 rounded-full bg-[#f4ecd8] border-2 border-[#d3c19f] shadow-sm hover:scale-110 transition-transform" title="Mode Sépia" aria-label="Mode Sépia"></button>
+                <button data-reader-theme="dark" type="button" class="w-6 h-6 rounded-full bg-slate-900 border-2 border-slate-600 shadow-sm hover:scale-110 transition-transform" title="Mode Sombre" aria-label="Mode Sombre"></button>
+            </div>
+        </div>
+
+        <!-- Barre de progression de lecture -->
+        <div class="w-full h-1 bg-black/5 dark:bg-white/10 shrink-0">
+            <div id="reader-progress-bar" class="h-full bg-indigo-600 transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <!-- Corps du lecteur (Sidebar Sommaire + Zone de lecture) -->
+        <div class="flex-1 flex overflow-hidden relative">
+            
+            <!-- Table des matières (panneau latéral) -->
+            <aside id="reader-toc-sidebar" class="absolute inset-y-0 left-0 z-20 w-72 max-w-[85vw] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-r border-slate-200 dark:border-slate-800 shadow-xl transform -translate-x-full transition-transform duration-300 flex flex-col">
+                <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <h3 class="font-bold text-sm uppercase tracking-wider text-slate-500">Table des matières</h3>
+                    <button id="close-toc-btn" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <nav id="toc-list" class="flex-1 overflow-y-auto p-3 space-y-1">
+                    <!-- Liens vers chapitres générés en JS -->
+                </nav>
+                <div class="p-4 border-t border-slate-200 dark:border-slate-800">
+                    <button id="reset-progress-btn" type="button" class="w-full py-2 px-3 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors border border-rose-200 dark:border-rose-900/50">
+                        Réinitialiser ma progression
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Zone de texte principale -->
+            <div id="reader-scroll-container" class="flex-1 overflow-y-auto px-5 sm:px-8 py-8 sm:py-12">
+                <article id="reader-content" class="max-w-2xl mx-auto font-serif leading-relaxed fade-in">
+                    <!-- Contenu du chapitre injecté ici -->
+                </article>
+            </div>
+        </div>
+
+        <!-- Barre inférieure de navigation -->
+        <div class="flex items-center justify-between px-4 sm:px-6 h-16 border-t border-black/10 dark:border-white/10 shrink-0">
+            <button id="prev-chapter-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+                <span>Précédent</span>
+            </button>
+
+            <span id="reader-page-number" class="text-xs sm:text-sm font-medium opacity-70">1 / 1</span>
+
+            <button id="next-chapter-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-30 disabled:pointer-events-none transition-colors shadow-sm">
+                <span>Suivant</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- DONNÉES & LOGIQUE JAVASCRIPT -->
+    <script>
+        /**
+         * Données de la bibliothèque : 6 ouvrages variés.
+         * Certains livres incluent des choix interactifs (table `choices`) qui redirigent
+         * vers un index de chapitre précis, créant une expérience "Livre dont vous êtes le héros".
+         */
+        const BOOKS = [
+            {
+                id: 'station-kepler',
+                title: 'Signal sur Kepler-186f',
+                author: 'Elena Vance',
+                category: 'Science-Fiction',
+                interactive: true,
+                gradient: 'from-indigo-900 via-blue-800 to-cyan-700',
+                accent: 'text-cyan-200',
+                summary: 'Commandant d’une station orbitale isolée, vous captez un signal inconnu venant de la surface gelée. Chaque décision engage la survie de l’équipage.',
+                chapters: [
+                    {
+                        title: 'Chapitre 1 : L’Écho dans le Silence',
+                        paragraphs: [
+                            'Les voyants de la console de télémétrie clignotaient d’un ambre soutenu. À 03h14, heure de bord, l’ordinateur central venait d’interrompre la veille pour signaler une anomalie acoustique en provenance du secteur 4.',
+                            'Cela fait six mois que la station Kepler-186f orbite sans incident au-dessus de l’océan de glace. Pourtant, la fréquence que vous venez d’enregistrer n’a rien de naturel : c’est une séquence mathématique répétée toutes les douze secondes.',
+                            'Votre second, Marcus, vous observe depuis l’écoutille, son mug de café encore tiède à la main. « Commandant, devons-nous réveiller l’équipe scientifique ou envoyer immédiatement une sonde de reconnaissance ? »'
+                        ],
+                        choices: [
+                            { text: 'Envoyer la sonde autonome en orbite basse', target: 1 },
+                            { text: 'Réveiller la Dr. Lin pour analyser la fréquence', target: 2 }
+                        ]
+                    },
+                    {
+                        title: 'Chapitre 2 : La Descente de la Sonde',
+                        paragraphs: [
+                            'La sonde S-04 se détache de la coque dans un nuage de givre. Ses caméras thermiques percent lentement l’épaisse couche nuageuse de Kepler-186f.',
+                            'À deux kilomètres d’altitude, l’image se stabilise : une structure géométrique sombre émerge de la banquise. Mais à peine le scanner actif est-il déclenché que la télémétrie chute brutalement.',
+                            'Un champ électromagnétique intense vient de griller les circuits de la sonde. Quelques secondes plus tard, les lumières de votre propre station vacillent.'
+                        ],
+                        choices: [
+                            { text: 'Couper tous les émetteurs pour rester invisible', target: 3 },
+                            { text: 'Préparer la navette d’exploration humaine', target: 3 }
+                        ]
+                    },
+                    {
+                        title: 'Chapitre 3 : La Séquence de Fibonacci',
+                        paragraphs: [
+                            'La Dr. Lin ajuste ses lunettes et superpose les ondes sur l’écran holographique. Son souffle se coupe brusquement.',
+                            '« Ce n’est pas un appel de détresse, Commandant. C’est une horloge de synchronisation. Quelqu’un — ou quelque chose — attend qu’on lui renvoie la suite exacte pour ouvrir un canal. »',
+                            'Grâce à sa prudence, vous avez évité de déclencher un balayage radar agressif qui aurait pu être mal interprété.'
+                        ],
+                        choices: [
+                            { text: 'Transmettre la réponse mathématique', target: 3 },
+                            { text: 'Observer encore en silence', target: 3 }
+                        ]
+                    },
+                    {
+                        title: 'Épilogue : Le Premier Contact',
+                        paragraphs: [
+                            'Le silence qui suit dure exactement trente secondes. Puis, la banquise sous vos pieds s’illumine d’un halo turquoise visible depuis l’espace.',
+                            'L’écran principal s’éclaire d’un message composé de symboles universels. L’humanité n’est plus seule dans l’univers, et votre décision restera gravée dans les archives de l’Histoire.',
+                            'Merci d’avoir joué à ce récit interactif de Science-Fiction.'
+                        ],
+                        choices: []
+                    }
+                ]
+            },
+            {
+                id: 'citadelle-cendres',
+                title: 'La Citadelle des Cendres',
+                author: 'Théo Valmont',
+                category: 'Fantasy',
+                interactive: true,
+                gradient: 'from-rose-950 via-amber-900 to-orange-700',
+                accent: 'text-amber-200',
+                summary: 'Au cœur d’un royaume oublié, une ancienne porte s’est rouverte. Choisissez vos alliances entre les mages du Nord et les gardiens de la Forge.',
+                chapters: [
+                    {
+                        title: 'Chapitre 1 : Les Portes de Basalte',
+                        paragraphs: [
+                            'La pluie fouette votre cape tandis que vous atteignez le pont de pierre menant à la Citadelle des Cendres. On raconte que quiconque franchit ses portes sans le sceau royal y perd sa mémoire.',
+                            'À gauche du pont, un vieux colporteur vous fait signe près d’un brasero mourant. À droite, le chemin escarpé mène directement aux douves où montent la garde deux sentinelles en armure noire.'
+                        ],
+                        choices: [
+                            { text: 'Parler au colporteur près du feu', target: 1 },
+                            { text: 'Avancer directement vers les sentinelles', target: 2 }
+                        ]
+                    },
+                    {
+                        title: 'Chapitre 2 : Le Marchand d’Ombres',
+                        paragraphs: [
+                            'Le vieil homme sourit en dévoilant un pendentif en verre soufflé où danse une flammèche bleue. « Les gardes ne laissent passer que ceux qui portent la lumière des anciens, voyageur. »',
+                            'En échange de deux pièces d’argent, il vous confie l’artefact ainsi qu’un mot de passe chuchoté à l’oreille : *Ignis Aeternam*.'
+                        ],
+                        choices: [
+                            { text: 'Franchir les portes grâce au pendentif', target: 3 }
+                        ]
+                    },
+                    {
+                        title: 'Chapitre 3 : L’Épreuve des Sentinelles',
+                        paragraphs: [
+                            'Les lances se croisent devant vous. « Halte ! Quel motif te pousse vers la Citadelle ? »',
+                            'Vous devez faire preuve de ruse et montrer votre détermination. Les gardes respectent avant tout le courage, mais aussi la connaissance des anciens textes.'
+                        ],
+                        choices: [
+                            { text: 'Prouver votre valeur et entrer dans la cour intérieure', target: 3 }
+                        ]
+                    },
+                    {
+                        title: 'Chapitre 4 : La Couronne de Braise',
+                        paragraphs: [
+                            'Les lourdes portes grincent et s’ouvrent sur une salle immense baignée de lueurs dorées. Au centre repose le Livre des Cendres, ouvert sur une page vierge.',
+                            'Votre quête ne fait que commencer, mais vous avez gagné le droit d’écrire le prochain chapitre de ce royaume.'
+                        ],
+                        choices: []
+                    }
+                ]
+            },
+            {
+                id: 'git-github-pages',
+                title: 'Maîtriser Git & GitHub Pages',
+                author: 'Camille Laurent',
+                category: 'Développement',
+                interactive: false,
+                gradient: 'from-slate-900 via-slate-800 to-emerald-800',
+                accent: 'text-emerald-300',
+                summary: 'Un guide pratique et concis pour versionner vos projets web, collaborer efficacement et publier vos sites gratuitement avec GitHub Pages.',
+                chapters: [
+                    {
+                        title: '1. Les bases de Git',
+                        paragraphs: [
+                            'Git est un système de contrôle de version distribué qui permet de suivre chaque modification de votre code source au fil du temps.',
+                            'Avant de publier votre bibliothèque interactive, commencez par initialiser un dépôt local avec la commande : git init.',
+                            'Ajoutez vos fichiers avec git add index.html puis enregistrez votre premier instantané avec git commit -m "Version initiale de la bibliothèque".'
+                        ],
+                        choices: []
+                    },
+                    {
+                        title: '2. Publier sur GitHub',
+                        paragraphs: [
+                            'Créez un nouveau dépôt public sur votre compte GitHub. Copiez l’URL HTTPS ou SSH fournie sur la page d’accueil du dépôt.',
+                            'Liez votre dépôt local à GitHub avec : git remote add origin <URL_DU_DEPOT>, puis poussez votre code sur la branche principale via git push -u origin main.'
+                        ],
+                        choices: []
+                    },
+                    {
+                        title: '3. Activer GitHub Pages',
+                        paragraphs: [
+                            'Rendez-vous dans l’onglet Settings (Paramètres) de votre dépôt GitHub, puis sélectionnez la section Pages dans le menu de gauche.',
+                            'Dans « Build and deployment », choisissez la branche « main » et le dossier « / (root) », puis cliquez sur Save. En moins d’une minute, votre site sera accessible publiquement !'
+                        ],
+                        choices: []
+                    }
+                ]
+            },
+            {
+                id: 'route-soie',
+                title: 'Carnets de la Route de la Soie',
+                author: 'Arthur Delacroix',
+                category: 'Histoire',
+                interactive: false,
+                gradient: 'from-amber-900 via-yellow-800 to-stone-700',
+                accent: 'text-amber-100',
+                summary: 'Plongez dans les récits des marchands et explorateurs qui ont traversé les déserts d’Asie centrale entre le IIe et le XIVe siècle.',
+                chapters: [
+                    {
+                        title: 'Chapitre 1 : De Xi’an à Dunhuang',
+                        paragraphs: [
+                            'Tout commence derrière les hautes murailles de Chang’an (l’actuelle Xi’an). Les caravanes de chameaux de Bactriane sont chargées de rouleaux de soie, de porcelaines fines et de feuilles de thé pressé.',
+                            'Le voyage jusqu’à l’oasis de Dunhuang demande plusieurs mois d’endurance face aux vents glacés et aux tempêtes de sable du corridor du Hexi.'
+                        ],
+                        choices: []
+                    },
+                    {
+                        title: 'Chapitre 2 : Samarcande, carrefour des mondes',
+                        paragraphs: [
+                            'Dans les bazars de Samarcande se croisent les langues, les sciences et les religions. On y échange autant des épices précieuses que des traités d’astronomie et de médecine.',
+                            'C’est aussi par cette route que la technique de fabrication du papier a voyagé vers l’Ouest, transformant durablement la transmission du savoir.'
+                        ],
+                        choices: []
+                    }
+                ]
+            },
+            {
+                id: 'ile-oubliee',
+                title: 'Le Phare de l’Île Brumeuse',
+                author: 'Claire Moreau',
+                category: 'Aventure',
+                interactive: true,
+                gradient: 'from-teal-900 via-slate-800 to-sky-900',
+                accent: 'text-sky-200',
+                summary: 'Échoué sur un archipel breton battu par les flots, vous découvrez un vieux phare dont la lanterne semble encore fonctionner sans gardien.',
+                chapters: [
+                    {
+                        title: 'Chapitre 1 : La Marée Montante',
+                        paragraphs: [
+                            'Le brouillard est si dense que vous distinguez à peine la proue de votre petit voilier. Lorsque la coque racle les galets, le silence retombe, seulement troublé par le cri lointain d’un goéland.',
+                            'Au sommet de la falaise, une lueur pâle tourne lentement toutes les huit secondes. Vous avez froid, et la marée commence à remonter.'
+                        ],
+                        choices: [
+                            { text: 'Gravir le sentier vers le phare', target: 1 },
+                            { text: 'Inspecter l’épave échouée sur la grève', target: 2 }
+                        ]
+                    },
+                    {
+                        title: 'Chapitre 2 : L’Escalier en Spirale',
+                        paragraphs: [
+                            'La porte du phare n’est pas verrouillée. À l’intérieur, un vieux journal de bord est resté ouvert sur la table en chêne, daté d’il y a exactement vingt ans.',
+                            'Vous grimpez les cent vingt marches de pierre jusqu’à la lanterne et découvrez une mécanique d’horlogerie parfaitement huilée.'
+                        ],
+                        choices: [
+                            { text: 'Allumer le signal de détresse et attendre les secours', target: 3 }
+                        ]
+                    },
+                    {
+                        title: 'Chapitre 3 : Le Coffre Étanche',
+                        paragraphs: [
+                            'Près des rochers, vous dégagez une caisse en bois cerclée de laiton. À l’intérieur se trouve une carte marine annotée à l’encre rouge indiquant un mouillage abrité au nord de l’île.',
+                            'Vous trouvez également une fusée de détresse encore sèche dans sa pochette hermétique.'
+                        ],
+                        choices: [
+                            { text: 'Remonter vers la falaise pour utiliser la fusée', target: 3 }
+                        ]
+                    },
+                    {
+                        title: 'Chapitre 4 : L’Aube sur l’Archipel',
+                        paragraphs: [
+                            'Aux premières lueurs du jour, le vent chasse enfin la brume. La corne de brume d’un chalutier résonne au large : vous êtes repéré !',
+                            'En quittant l’île, vous jetez un dernier regard au phare silencieux, gardien d’un mystère que vous ne serez pas près d’oublier.'
+                        ],
+                        choices: []
+                    }
+                ]
+            },
+            {
+                id: 'architecture-web',
+                title: 'Design Web Moderne & Accessible',
+                author: 'Lucas Bernard',
+                category: 'Développement',
+                interactive: false,
+                gradient: 'from-violet-900 via-purple-800 to-fuchsia-800',
+                accent: 'text-fuchsia-200',
+                summary: 'Apprenez à concevoir des interfaces fluides, lisibles et inclusives grâce aux principes de contraste, de hiérarchie typographique et de responsive design.',
+                chapters: [
+                    {
+                        title: '1. La lisibilité avant tout',
+                        paragraphs: [
+                            'Une bonne expérience de lecture repose sur une longueur de ligne confortable (généralement entre 60 et 75 caractères par ligne) et un interlignage généreux.',
+                            'Proposer des thèmes clair, sépia et sombre permet à chaque lecteur d’adapter l’écran à son environnement lumineux et de réduire la fatigue oculaire.'
+                        ],
+                        choices: []
+                    },
+                    {
+                        title: '2. Penser Mobile-First',
+                        paragraphs: [
+                            'Concevoir d’abord pour les petits écrans garantit que l’essentiel de l’interface reste clair, rapide et accessible partout.',
+                            'Utilisez des grilles flexibles et des zones tactiles suffisamment grandes (au moins 40x40 pixels) pour les boutons de navigation.'
+                        ],
+                        choices: []
+                    }
+                ]
+            }
+        ];
+
+        // --- ÉTAT DE L'APPLICATION ---
+        const state = {
+            selectedCategory: 'Tous',
+            searchQuery: '',
+            currentBook: null,
+            currentChapterIndex: 0,
+            readerTheme: localStorage.getItem('biblio_reader_theme') || 'light',
+            fontSize: parseInt(localStorage.getItem('biblio_font_size'), 10) || 18,
+            progress: JSON.parse(localStorage.getItem('biblio_progress') || '{}')
+        };
+
+        // --- RÉFÉRENCES DOM ---
+        const booksGrid = document.getElementById('books-grid');
+        const categoryFilters = document.getElementById('category-filters');
+        const searchInput = document.getElementById('search-input');
+        const resultsCount = document.getElementById('results-count');
+        const emptyState = document.getElementById('empty-state');
+
+        const readerModal = document.getElementById('reader-modal');
+        const readerBookTitle = document.getElementById('reader-book-title');
+        const readerChapterIndicator = document.getElementById('reader-chapter-indicator');
+        const readerContent = document.getElementById('reader-content');
+        const readerScrollContainer = document.getElementById('reader-scroll-container');
+        const readerProgressBar = document.getElementById('reader-progress-bar');
+        const readerPageNumber = document.getElementById('reader-page-number');
+        const prevChapterBtn = document.getElementById('prev-chapter-btn');
+        const nextChapterBtn = document.getElementById('next-chapter-btn');
+        const tocSidebar = document.getElementById('reader-toc-sidebar');
+        const tocList = document.getElementById('toc-list');
+
+        // --- GESTION DU THÈME GLOBAL ---
+        function initGlobalTheme() {
+            const saved = localStorage.getItem('biblio_global_theme');
+            if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+            document.getElementById('global-theme-toggle').addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+                const isDark = document.documentElement.classList.contains('dark');
+                localStorage.setItem('biblio_global_theme', isDark ? 'dark' : 'light');
+            });
+        }
+
+        // --- SAUVEGARDE DE LA PROGRESSION ---
+        function saveProgress(bookId, chapterIndex) {
+            state.progress[bookId] = chapterIndex;
+            localStorage.setItem('biblio_progress', JSON.stringify(state.progress));
+        }
+
+        function getProgressBadge(book) {
+            const savedIdx = state.progress[book.id];
+            if (savedIdx === undefined) {
+                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Nouveau</span>`;
+            }
+            if (savedIdx >= book.chapters.length - 1) {
+                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Terminé</span>`;
+            }
+            const pct = Math.round(((savedIdx + 1) / book.chapters.length) * 100);
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">En cours · ${pct}%</span>`;
+        }
+
+        // --- FILTRES & RECHERCHE ---
+        function renderCategories() {
+            const categories = ['Tous', ...new Set(BOOKS.map(b => b.category))];
+            categoryFilters.innerHTML = categories.map(cat => {
+                const isActive = state.selectedCategory === cat;
+                const activeClasses = isActive 
+                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/30 border-indigo-600' 
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700';
+                return `
+                    <button 
+                        type="button" 
+                        data-category="${cat}" 
+                        class="px-4 py-2 rounded-xl text-sm font-medium border transition-all ${activeClasses}"
+                    >
+                        ${cat}
+                    </button>
+                `;
+            }).join('');
+
+            categoryFilters.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.selectedCategory = btn.dataset.category;
+                    renderCategories();
+                    renderBooks();
+                });
+            });
+        }
+
+        // --- AFFICHAGE DE LA GRILLE DE LIVRES ---
+        function renderBooks() {
+            const q = state.searchQuery.trim().toLowerCase();
+            const filtered = BOOKS.filter(book => {
+                const matchCategory = state.selectedCategory === 'Tous' || book.category === state.selectedCategory;
+                const matchSearch = !q || 
+                    book.title.toLowerCase().includes(q) || 
+                    book.author.toLowerCase().includes(q) || 
+                    book.summary.toLowerCase().includes(q) ||
+                    book.category.toLowerCase().includes(q);
+                return matchCategory && matchSearch;
+            });
+
+            resultsCount.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                booksGrid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            booksGrid.innerHTML = filtered.map(book => `
+                <article 
+                    class="book-card group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm hover:shadow-xl cursor-pointer flex flex-col"
+                    data-book-id="${book.id}"
+                >
+                    <!-- Couverture stylisée en CSS pur -->
+                    <div class="book-cover relative h-48 p-6 bg-gradient-to-br ${book.gradient} flex flex-col justify-between text-white overflow-hidden">
+                        <div class="relative z-10 flex items-start justify-between gap-2">
+                            <span class="px-2.5 py-1 rounded-lg bg-black/25 backdrop-blur-sm text-xs font-medium tracking-wide uppercase">
+                                ${book.category}
+                            </span>
+                            ${book.interactive ? `
+                                <span class="px-2.5 py-1 rounded-lg bg-white/20 backdrop-blur-sm text-xs font-semibold flex items-center gap-1" title="Livre à choix multiples">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
+                                    </svg>
+                                    Interactif
+                                </span>
+                            ` : ''}
+                        </div>
+                        <div class="relative z-10">
+                            <h3 class="text-xl font-bold leading-snug tracking-tight drop-shadow-sm">${book.title}</h3>
+                            <p class="text-sm ${book.accent} font-medium mt-1">${book.author}</p>
+                        </div>
+                        <!-- Motif décoratif subtil -->
+                        <div class="absolute -right-8 -bottom-8 w-36 h-36 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
+                    </div>
+
+                    <!-- Détails de la carte -->
+                    <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                        <p class="text-sm text-slate-600 dark:text-slate-400 line-clamp-3 leading-relaxed">
+                            ${book.summary}
+                        </p>
+                        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                            <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                                ${book.chapters.length} chapitres
+                            </span>
+                            ${getProgressBadge(book)}
+                        </div>
+                    </div>
+                </article>
+            `).join('');
+
+            // Ouvrir le lecteur au clic sur une carte
+            booksGrid.querySelectorAll('article').forEach(card => {
+                card.addEventListener('click', () => openReader(card.dataset.bookId));
+            });
+        }
+
+        // --- LOGIQUE DU LECTEUR INTERACTIF ---
+        function applyReaderTheme(theme) {
+            state.readerTheme = theme;
+            localStorage.setItem('biblio_reader_theme', theme);
+            readerModal.classList.remove('reader-theme-light', 'reader-theme-sepia', 'reader-theme-dark');
+            readerModal.classList.add(`reader-theme-${theme}`);
+        }
+
+        function applyFontSize() {
+            readerContent.style.fontSize = `${state.fontSize}px`;
+            localStorage.setItem('biblio_font_size', state.fontSize);
+        }
+
+        function openReader(bookId) {
+            const book = BOOKS.find(b => b.id === bookId);
+            if (!book) return;
+
+            state.currentBook = book;
+            state.currentChapterIndex = state.progress[bookId] || 0;
+            readerBookTitle.textContent = book.title;
+
+            applyReaderTheme(state.readerTheme);
+            applyFontSize();
+            renderToc();
+            renderChapter();
+
+            readerModal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeReader() {
+            readerModal.classList.add('hidden');
+            tocSidebar.classList.add('-translate-x-full');
+            document.body.style.overflow = '';
+            renderBooks(); // Rafraîchir les badges de progression
+        }
+
+        function renderToc() {
+            const book = state.currentBook;
+            tocList.innerHTML = book.chapters.map((ch, idx) => {
+                const isCurrent = idx === state.currentChapterIndex;
+                return `
+                    <button 
+                        type="button" 
+                        data-chapter-idx="${idx}"
+                        class="w-full text-left px-3 py-2.5 rounded-xl text-sm transition-colors ${
+                            isCurrent 
+                                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 font-semibold' 
+                                : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                        }"
+                    >
+                        ${ch.title}
+                    </button>
+                `;
+            }).join('');
+
+            tocList.querySelectorAll('button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.currentChapterIndex = parseInt(btn.dataset.chapterIdx, 10);
+                    renderChapter();
+                    tocSidebar.classList.add('-translate-x-full');
+                });
+            });
+        }
+
+        function renderChapter() {
+            const book = state.currentBook;
+            const chapter = book.chapters[state.currentChapterIndex];
+            const total = book.chapters.length;
+
+            // Sauvegarde automatique dans localStorage
+            saveProgress(book.id, state.currentChapterIndex);
+
+            // Mise à jour des indicateurs
+            readerChapterIndicator.textContent = chapter.title;
+            readerPageNumber.textContent = `${state.currentChapterIndex + 1} / ${total}`;
+            const progressPct = ((state.currentChapterIndex + 1) / total) * 100;
+            readerProgressBar.style.width = `${progressPct}%`;
+
+            // Boutons précédent / suivant
+            prevChapterBtn.disabled = state.currentChapterIndex === 0;
+            nextChapterBtn.disabled = state.currentChapterIndex >= total - 1;
+
+            // Construction du HTML du chapitre
+            const paragraphsHtml = chapter.paragraphs.map(p => `<p class="mb-5">${p}</p>`).join('');
+            
+            let choicesHtml = '';
+            if (chapter.choices && chapter.choices.length > 0) {
+                choicesHtml = `
+                    <div class="mt-10 pt-6 border-t border-current/15">
+                        <p class="font-sans text-xs font-bold uppercase tracking-wider opacity-60 mb-4">Que décidez-vous ?</p>
+                        <div class="space-y-3">
+                            ${chapter.choices.map(choice => `
+                                <button 
+                                    type="button" 
+                                    data-target-chapter="${choice.target}"
+                                    class="choice-btn w-full text-left px-5 py-4 rounded-2xl font-sans text-sm sm:text-base font-medium border border-indigo-500/30 bg-indigo-500/5 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 transition-all flex items-center justify-between gap-3 group"
+                                >
+                                    <span>${choice.text}</span>
+                                    <svg class="w-5 h-5 shrink-0 opacity-60 group-hover:opacity-100 group-hover:translate-x-1 transition-all" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
+                                    </svg>
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Rejouer l'animation fade-in
+            readerContent.classList.remove('fade-in');
+            void readerContent.offsetWidth;
+            readerContent.innerHTML = `
+                <h2 class="text-2xl sm:text-3xl font-bold mb-6 leading-tight">${chapter.title}</h2>
+                ${paragraphsHtml}
+                ${choicesHtml}
+            `;
+            readerContent.classList.add('fade-in');
+
+            // Écouteurs sur les choix interactifs
+            readerContent.querySelectorAll('.choice-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.currentChapterIndex = parseInt(btn.dataset.targetChapter, 10);
+                    renderChapter();
+                });
+            });
+
+            renderToc();
+            readerScrollContainer.scrollTop = 0;
+        }
+
+        // --- ÉVÉNEMENTS ---
+        searchInput.addEventListener('input', (e) => {
+            state.searchQuery = e.target.value;
+            renderBooks();
+        });
+
+        document.getElementById('close-reader-btn').addEventListener('click', closeReader);
+
+        prevChapterBtn.addEventListener('click', () => {
+            if (state.currentChapterIndex > 0) {
+                state.currentChapterIndex--;
+                renderChapter();
+            }
+        });
+
+        nextChapterBtn.addEventListener('click', () => {
+            if (state.currentBook && state.currentChapterIndex < state.currentBook.chapters.length - 1) {
+                state.currentChapterIndex++;
+                renderChapter();
+            }
+        });
+
+        document.getElementById('toggle-toc-btn').addEventListener('click', () => {
+            tocSidebar.classList.toggle('-translate-x-full');
+        });
+        document.getElementById('close-toc-btn').addEventListener('click', () => {
+            tocSidebar.classList.add('-translate-x-full');
+        });
+
+        document.getElementById('font-decrease-btn').addEventListener('click', () => {
+            if (state.fontSize > 14) {
+                state.fontSize -= 2;
+                applyFontSize();
+            }
+        });
+
+        document.getElementById('font-increase-btn').addEventListener('click', () => {
+            if (state.fontSize < 26) {
+                state.fontSize += 2;
+                applyFontSize();
+            }
+        });
+
+        document.querySelectorAll('[data-reader-theme]').forEach(btn => {
+            btn.addEventListener('click', () => applyReaderTheme(btn.dataset.readerTheme));
+        });
+
+        document.getElementById('reset-progress-btn').addEventListener('click', () => {
+            if (!state.currentBook) return;
+            state.currentChapterIndex = 0;
+            delete state.progress[state.currentBook.id];
+            localStorage.setItem('biblio_progress', JSON.stringify(state.progress));
+            renderChapter();
+            tocSidebar.classList.add('-translate-x-full');
+        });
+
+        // Navigation au clavier dans le lecteur
+        window.addEventListener('keydown', (e) => {
+            if (readerModal.classList.contains('hidden')) return;
+            if (e.key === 'Escape') closeReader();
+            if (e.key === 'ArrowLeft' && !prevChapterBtn.disabled) {
+                state.currentChapterIndex--;
+                renderChapter();
+            }
+            if (e.key === 'ArrowRight' && !nextChapterBtn.disabled) {
+                state.currentChapterIndex++;
+                renderChapter();
+            }
+        });
+
+        // --- INITIALISATION ---
+        initGlobalTheme();
+        renderCategories();
+        renderBooks();
+    </script>
+</body>
+</html>
